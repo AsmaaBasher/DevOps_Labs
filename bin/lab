@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# lab — أداة صغيرة تمشّيك على labs الـ 16 أسبوع
+# الاستخدام: lab list | lab doctor | lab open NN | lab check NN
+set -uo pipefail
+LAB_ROOT="${LAB_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+PROG="$LAB_ROOT/.lab-progress"
+week_dir(){ local n; n=$(printf '%02d' "$((10#$1))"); ls -d "$LAB_ROOT"/labs/week"$n"-* 2>/dev/null | head -n1; }
+
+case "${1:-help}" in
+  list)
+    for d in "$LAB_ROOT"/labs/week*; do
+      n=$(basename "$d" | sed -E 's/week([0-9]+)-.*/\1/')
+      t=$(head -n1 "$d/README.md" | sed 's/^# //')
+      if grep -qx "$n" "$PROG" 2>/dev/null; then s="✅"; else s="  "; fi
+      printf '%s %s  %s\n' "$s" "$n" "$t"
+    done ;;
+  doctor)
+    for c in git python3 docker kubectl minikube helm terraform ansible aws gh shellcheck jq; do
+      if command -v "$c" >/dev/null 2>&1; then
+        v=$("$c" --version 2>/dev/null | head -n1 || true)
+        [ -z "$v" ] && v=$("$c" version --client 2>/dev/null | head -n1 || true)
+        printf '  ✔ %-10s %s\n' "$c" "$v"
+      else printf '  ✘ %-10s مش موجود\n' "$c"; fi
+    done
+    echo; grep -E '^(PRETTY_NAME)=' /etc/os-release
+    docker info >/dev/null 2>&1 && echo "  ✔ Docker daemon شغال" || echo "  ✘ Docker daemon مش شغال (استنى دقيقة بعد فتح الـ codespace وجرّب تاني)" ;;
+  open)
+    d=$(week_dir "${2:?اكتب رقم الأسبوع: lab open 06}") || true
+    [ -n "$d" ] || { echo "مفيش أسبوع بالرقم ده"; exit 1; }
+    mkdir -p "$LAB_ROOT/work/$(basename "$d" | cut -d- -f1)"
+    echo "الشرح: $d/README.md"
+    echo "مكان شغلك: $LAB_ROOT/work/$(basename "$d" | cut -d- -f1)"
+    command -v code >/dev/null 2>&1 && code "$d/README.md" || true ;;
+  check)
+    d=$(week_dir "${2:?اكتب رقم الأسبوع: lab check 06}") || true
+    [ -n "$d" ] && [ -f "$d/check.sh" ] || { echo "مفيش check للأسبوع ده"; exit 1; }
+    echo "== check: $(head -n1 "$d/README.md" | sed 's/^# //')"
+    if bash "$d/check.sh"; then
+      n=$(basename "$d" | sed -E 's/week([0-9]+)-.*/\1/')
+      grep -qx "$n" "$PROG" 2>/dev/null || echo "$n" >> "$PROG"
+    else exit 1; fi ;;
+  *)
+    cat <<H
+lab list        كل الأسابيع، و ✅ جنب اللي نجح الـ check بتاعه
+lab doctor      نسخ الأدوات، وهل Docker شغال
+lab open NN     يفتح شرح الأسبوع ويجهّز مجلد work/weekNN
+lab check NN    يتأكد من شغلك الحقيقي في الأسبوع NN
+H
+  ;;
+esac

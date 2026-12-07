@@ -1,0 +1,14 @@
+.env
+*.env
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+.lab-progress
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+kubeconfig
+*.pem

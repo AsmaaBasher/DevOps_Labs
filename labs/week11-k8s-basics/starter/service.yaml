@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: netinv-api
+spec:
+  type: ClusterIP
+  selector:
+    app: netinv-api            # الـ Service بيلاقي الـ pods بالـ label ده
+  ports:
+    - port: 80                 # port الـ Service
+      targetPort: 8080         # port الـ container

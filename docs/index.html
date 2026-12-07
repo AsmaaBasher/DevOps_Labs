@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>DevOps Lab Simulator</title>
+<style>
+/* VOICE: مدرّب هادي جنب terminal. IDEA: شاشة terminal حقيقية بلوحة مفاتيح مساعدة للموبايل.
+   PICTURE: الـ terminal نفسه في أول شاشة. COLOUR: أسود فحمي + أخضر phosphor + برتقالي للتنبيه.
+   TYPE: system fonts بس (offline). LAYOUT: عمود واحد: المهمة، ثم الـ terminal، ثم مفاتيح سريعة. */
+:root{color-scheme:light dark;--bg:light-dark(#eceeef,#0f1112);--card:light-dark(#fff,#181b1d);--ink:light-dark(#121416,#e8ecee);--mut:light-dark(#59616a,#9aa3ab);--line:light-dark(#d4d8dc,#2a2f33);--term:#0b0d0e;--tink:#d7f7dc;--green:#3ddc84;--amber:#ffb020;--red:#ff6b6b;--acc:light-dark(#b3541e,#ff8a3d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+@supports not (color:light-dark(#000,#fff)){:root{--bg:#eceeef;--card:#fff;--ink:#121416;--mut:#59616a;--line:#d4d8dc;--acc:#b3541e}@media(prefers-color-scheme:dark){:root{--bg:#0f1112;--card:#181b1d;--ink:#e8ecee;--mut:#9aa3ab;--line:#2a2f33;--acc:#ff8a3d}}}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"SF Arabic","Segoe UI",Tahoma,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+code,pre,.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+code{unicode-bidi:isolate;direction:ltr;background:light-dark(#eef0f2,#22272b);padding:1px 5px;border-radius:5px;font-size:.88em;overflow-wrap:anywhere}
+button,input,select{font:inherit;color:inherit;font-size:16px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+a{color:var(--acc)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.wrap{max-width:860px;margin:0 auto;padding:16px 12px 40px}
+h1{font-size:clamp(26px,7vw,40px);line-height:1.1;margin:4px 0 6px;text-wrap:balance}
+.lead{color:var(--mut);margin:0 0 10px}
+.honest{background:var(--card);border:1px solid var(--line);border-inline-start:4px solid var(--amber);border-radius:10px;padding:10px 12px;font-size:14.5px}
+.weeks{display:flex;gap:6px;overflow-x:auto;padding:10px 0 6px;scrollbar-width:none}
+.weeks button{flex:none;min-width:48px;min-height:44px;border:1.5px solid var(--line);background:var(--card);border-radius:10px;font-weight:700;cursor:pointer;font-family:ui-monospace,Menlo,monospace}
+.weeks button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.weeks button.done{border-color:var(--green)}
+</style>
+<div class="wrap">
+<h1>DevOps Lab: المحاكي</h1>
+<p class="lead">تدرّب على كتابة أوامر الـ 16 أسبوع من أي مكان، حتى من الآيفون.</p>
+<div class="honest"><b>ده محاكي، مش Linux حقيقي.</b> الأوامر الأساسية (<code>ls</code> و <code>cd</code> و <code>mkdir</code> و <code>cat</code> و <code>grep</code> و <code>echo</code> و …) بتشتغل على filesystem وهمي جوه الصفحة. أما <code>docker</code> و <code>kubectl</code> و <code>terraform</code> و <code>git</code> وغيرهم، فبيتشرحوا بس، ومفيش أي output متخترع. التنفيذ الحقيقي في <b>Codespaces</b> (المعمل اللي في نفس الـ repo).</div>
+
+<nav class="weeks" id="weeks" aria-label="الأسابيع"></nav>
+
+<style>
+.task{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:6px 0 10px}
+.task .top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13.5px;color:var(--mut)}
+.task h2{font-size:19px;margin:6px 0 4px;line-height:1.35}
+.task .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn{min-height:44px;padding:8px 14px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;font-weight:700;cursor:pointer;flex:1 1 90px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.note{margin-top:8px;padding:8px 10px;border-radius:8px;font-size:15px}
+.note.h{background:light-dark(#eef4fb,#15202b)}
+.note.ok{background:light-dark(#e6f7ec,#12261a)}
+.note.sol{border:1.5px dashed var(--acc)}
+.pill{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;border:1px solid var(--line);border-radius:999px;padding:2px 8px}
+</style>
+<section class="task" id="task" aria-live="polite"></section>
+
+<style>
+.term{background:var(--term);color:var(--tink);border-radius:12px;overflow:hidden;border:1px solid #23292d}
+.tbar{direction:ltr;display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:#15191b;color:#8a979e;font-size:12.5px}
+.tbar b{color:var(--amber);font-weight:600}
+.out{direction:ltr;text-align:left;font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px;height:min(46vh,380px);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-overflow-scrolling:touch}
+.out>div{unicode-bidi:plaintext;text-align:start}
+.out .p{color:var(--green)}
+.out .e{color:var(--red)}
+.out .x{color:var(--amber)}
+.out .d{color:#8fb5c9}
+.inrow{direction:ltr;display:flex;align-items:center;gap:6px;padding:8px;border-top:1px solid #23292d}
+.inrow label{color:var(--green);font:13px ui-monospace,Menlo,monospace;flex:none}
+.inrow input{flex:1;min-height:44px;background:#11161a;color:var(--tink);border:1px solid #2c343a;border-radius:8px;padding:8px 10px;font-family:ui-monospace,Menlo,monospace}
+.inrow button{min-height:44px;min-width:56px;border-radius:8px;border:0;background:var(--green);color:#062312;font-weight:800;cursor:pointer}
+.keys{direction:ltr;display:flex;gap:6px;overflow-x:auto;padding:8px;border-top:1px solid #23292d;scrollbar-width:none}
+.keys button{flex:none;min-height:40px;min-width:44px;padding:0 10px;border-radius:8px;border:1px solid #2c343a;background:#151b1f;color:var(--tink);font:14px ui-monospace,Menlo,monospace;cursor:pointer}
+</style>
+<section class="term" aria-label="terminal محاكي">
+  <div class="tbar"><span>student@sim:<span id="cwdbar">~</span></span><b>SIMULATED</b></div>
+  <div class="out" id="out" role="log" aria-live="polite"></div>
+  <form class="inrow" id="form" autocomplete="off">
+    <label for="cmd" id="ps">$</label>
+    <input id="cmd" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="type a command…">
+    <button type="submit">Run</button>
+  </form>
+  <div class="keys" id="keys"></div>
+</section>
+
+<style>
+.foot{color:var(--mut);font-size:14px;margin-top:14px}
+.foot .btn{flex:none;margin-top:8px}
+</style>
+<div class="foot">
+  <p>الـ progress محفوظ في المتصفح ده بس. اكتب <code>help</code> في الـ terminal تشوف الأوامر اللي بتشتغل فعلاً جوه المحاكي.</p>
+  <button class="btn" id="reset" type="button">ابدأ من الأول (امسح الـ progress)</button>
+  <span id="resetq" hidden> متأكد؟ <button class="btn" id="resetyes" type="button">أيوه</button></span>
+</div>
+</div>
+
+<script>
+{
+/* ================= DRILLS (16 weeks) ================= */
+// a: accepted regexes (after whitespace normalisation). noexec: نص مش أمر shell (زي PromQL)
+const W=[
+{n:"00",t:"تجهيز المعمل",d:[
+ {q:"اعرض نسخ كل الأدوات في المعمل.",a:[/^lab doctor$/],h1:"أداة المعمل اسمها <code>lab</code>.",h2:"الأمر اللي بيفحص الأدوات زي الدكتور.",s:"<code>lab doctor</code>"},
+ {q:"اعرض كل الأسابيع وحالتها.",a:[/^lab list$/],h1:"<code>lab</code> وبعدها كلمة معناها قايمة.",h2:"list",s:"<code>lab list</code>"},
+ {q:"شغّل الـ check بتاع الأسبوع 0.",a:[/^lab check 0?0$/],h1:"<code>lab check</code> وبعدها الرقم.",h2:"<code>lab check NN</code>",s:"<code>lab check 00</code>"}]},
+{n:"01",t:"Linux و SSH",d:[
+ {q:"اعرف إنت في أنهي مجلد.",a:[/^pwd$/],h1:"print working directory",h2:"3 حروف.",s:"<code>pwd</code>"},
+ {q:"اعرض كل الملفات، حتى المخفية، بالتفاصيل.",a:[/^ls -(?=[lah]*l)(?=[lah]*a)[lah]{2,3}$/,/^ls -l -a$/,/^ls -a -l$/],h1:"<code>ls</code> + option للتفاصيل + option للمخفي.",h2:"<code>-l</code> و <code>-a</code>",s:"<code>ls -la</code>"},
+ {q:"اعمل المجلد <code>lab/configs</code> مرة واحدة، حتى لو <code>lab</code> مش موجود.",a:[/^mkdir -p (~\/)?lab\/configs\/?$/],h1:"<code>mkdir</code> بـ option بيعمل المجلدات الأب.",h2:"<code>-p</code>",s:"<code>mkdir -p lab/configs</code>"},
+ {q:"اطبع سطور <code>app.log</code> اللي فيها error بأي case، ومعاها رقم السطر.",a:[/^grep (-in|-ni|-i -n|-n -i) (["']?)error\2 app\.log$/i],h1:"<code>grep</code> + تجاهل الـ case + رقم السطر.",h2:"<code>-i</code> و <code>-n</code>",s:"<code>grep -in error app.log</code>"},
+ {q:"آخر سطرين في <code>app.log</code> اللي مافيهمش INFO.",a:[/^grep -v (["']?)INFO\1 app\.log \| tail -n ?2$/,/^grep -v (["']?)INFO\1 app\.log \| tail -2$/],h1:"أمرين بينهم pipe.",h2:"<code>grep -v</code> وبعده <code>tail</code>.",s:"<code>grep -v INFO app.log | tail -n 2</code>"},
+ {q:"اعمل SSH key من نوع ed25519.",a:[/^ssh-keygen -t ed25519( .*)?$/],h1:"<code>ssh-keygen</code> و option النوع.",h2:"<code>-t ed25519</code>",s:"<code>ssh-keygen -t ed25519 -C \"lab-key\"</code>"},
+ {q:"preview لنسخ محتوى <code>configs/</code> جوه <code>backup/</code> بـ rsync.",a:[/^rsync -av --dry-run configs\/ backup\/?$/,/^rsync -avn configs\/ backup\/?$/,/^rsync --dry-run -av configs\/ backup\/?$/],h1:"فيه option بيعرض من غير ما ينفذ.",h2:"<code>--dry-run</code>، وخد بالك من الـ slash.",s:"<code>rsync -av --dry-run configs/ backup/</code>"}]},
+{n:"02",t:"Git و GitHub",d:[
+ {q:"اعرض حالة الـ repo.",a:[/^git status$/],h1:"git + حالة.",h2:"status",s:"<code>git status</code>"},
+ {q:"اعرض الفرق اللي في الـ staging (هيدخل الـ commit الجاي).",a:[/^git diff --(staged|cached)$/],h1:"<code>git diff</code> + option.",h2:"<code>--staged</code>",s:"<code>git diff --staged</code>"},
+ {q:"اعمل branch جديد اسمه <code>feature/vlan</code> وروح عليه.",a:[/^git switch -c feature\/vlan$/,/^git checkout -b feature\/vlan$/],h1:"<code>git switch</code> + option يعمل جديد.",h2:"<code>-c</code>",s:"<code>git switch -c feature/vlan</code>"},
+ {q:"وقّف tracking لـ <code>.env</code> من غير ما تمسحه من الـ disk.",a:[/^git rm --cached \.env$/],h1:"<code>git rm</code> لوحده بيمسح الملف.",h2:"<code>--cached</code>",s:"<code>git rm --cached .env</code>"},
+ {q:"اعمل annotated tag اسمه v0.1.0.",a:[/^git tag -a v0\.1\.0 -m .+$/],h1:"<code>git tag</code> + annotated + رسالة.",h2:"<code>-a</code> و <code>-m</code>",s:"<code>git tag -a v0.1.0 -m \"first version\"</code>"},
+ {q:"ارفع الـ tag ده لـ origin.",a:[/^git push origin v0\.1\.0$/,/^git push (origin )?--tags$/],h1:"الـ push العادي مابيرفعش tags.",h2:"اسم الـ tag بعد الـ remote.",s:"<code>git push origin v0.1.0</code>"}]},
+{n:"03",t:"Python",d:[
+ {q:"اعمل venv اسمه <code>.venv</code>.",a:[/^python3? -m venv \.venv$/],h1:"<code>python3 -m</code> + اسم الـ module.",h2:"venv",s:"<code>python3 -m venv .venv</code>"},
+ {q:"فعّل الـ venv.",a:[/^(source|\.) (\.\/)?\.venv\/bin\/activate$/],h1:"ملف اسمه activate.",h2:"<code>source</code>",s:"<code>source .venv/bin/activate</code>"},
+ {q:"احفظ الـ packages في <code>requirements.txt</code>.",a:[/^(python3? -m pip|pip3?) freeze ?> ?requirements\.txt$/],h1:"أمر في pip بيطبع كل الـ packages.",h2:"freeze + redirect",s:"<code>python -m pip freeze > requirements.txt</code>"},
+ {q:"شغّل الـ tests بشكل مختصر.",a:[/^(python3? -m )?pytest -q$/],h1:"pytest + option للـ output المختصر.",h2:"<code>-q</code>",s:"<code>python -m pytest -q</code>"},
+ {q:"اطبع exit code آخر أمر.",a:[/^echo "?\$\?"?$/],h1:"متغيّر خاص في الـ shell.",h2:"<code>$?</code>",s:"<code>echo $?</code>"}]},
+{n:"04",t:"Bash و Linux أعمق",d:[
+ {q:"خلّي <code>healthcheck.sh</code> قابل للتشغيل.",a:[/^chmod (\+x|u\+x|755|750|700) (\.\/)?healthcheck\.sh$/],h1:"<code>chmod</code> + صلاحية التنفيذ.",h2:"<code>+x</code>",s:"<code>chmod +x healthcheck.sh</code>"},
+ {q:"اعمل lint للسكريبت.",a:[/^shellcheck (\.\/)?healthcheck\.sh$/],h1:"أداة اسمها فيها shell و check.",h2:"shellcheck",s:"<code>shellcheck healthcheck.sh</code>"},
+ {q:"(على الـ VM) فعّل الـ timer وشغّله فوراً.",a:[/^sudo systemctl enable --now healthcheck\.timer$/],h1:"<code>systemctl enable</code> + option يشغّل كمان.",h2:"<code>--now</code>",s:"<code>sudo systemctl enable --now healthcheck.timer</code>"},
+ {q:"(على الـ VM) logs الـ service في آخر 10 دقايق.",a:[/^journalctl -u healthcheck(\.service)? --since ["']10 min(ute)?s? ago["']$/],h1:"<code>journalctl</code> + unit + وقت.",h2:"<code>-u</code> و <code>--since</code>",s:"<code>journalctl -u healthcheck --since \"10 min ago\"</code>"},
+ {q:"اعرض الـ block devices.",a:[/^lsblk( -f)?$/],h1:"list block devices",h2:"5 حروف.",s:"<code>lsblk</code>"},
+ {q:"المساحة على كل filesystem بأرقام مقروءة.",a:[/^df -h$/],h1:"disk free",h2:"<code>-h</code>",s:"<code>df -h</code>"}]},
+{n:"05",t:"GitHub Actions",d:[
+ {q:"اعرض آخر 3 workflow runs.",a:[/^gh run list( --limit 3| -L 3)?$/],h1:"GitHub CLI اسمه <code>gh</code>.",h2:"<code>gh run list</code>",s:"<code>gh run list --limit 3</code>"},
+ {q:"تابع الـ run الحالي live.",a:[/^gh run watch$/],h1:"<code>gh run</code> + تابع.",h2:"watch",s:"<code>gh run watch</code>"},
+ {q:"اعمل lint لملف الـ workflow.",a:[/^yamllint (-d relaxed )?\.github\/workflows\/ci\.ya?ml$/],h1:"أداة lint للـ YAML.",h2:"yamllint",s:"<code>yamllint .github/workflows/ci.yml</code>"}]},
+{n:"06",t:"Docker",d:[
+ {q:"شغّل hello-world وامسح الـ container بعد ما يخلص.",a:[/^docker run --rm hello-world$/],h1:"<code>docker run</code> + option للمسح التلقائي.",h2:"<code>--rm</code>",s:"<code>docker run --rm hello-world</code>"},
+ {q:"ابني image اسمها <code>netinv-api:0.1</code> من المجلد الحالي.",a:[/^docker (image )?build -t netinv-api:0\.1 \.$/],h1:"<code>docker build</code> + tag + context.",h2:"<code>-t</code> و <code>.</code> في الآخر.",s:"<code>docker build -t netinv-api:0.1 .</code>"},
+ {q:"شغّلها في الخلفية باسم api، وانشر port 8080.",a:[/^docker run -d --name api -p 8080:8080 netinv-api:0\.1$/,/^docker run --name api -d -p 8080:8080 netinv-api:0\.1$/,/^docker run -d -p 8080:8080 --name api netinv-api:0\.1$/],h1:"detached و name و publish.",h2:"<code>-d</code> و <code>--name</code> و <code>-p host:container</code>",s:"<code>docker run -d --name api -p 8080:8080 netinv-api:0.1</code>"},
+ {q:"اعرض logs الـ container api.",a:[/^docker (container )?logs( -f)? api$/],h1:"<code>docker logs</code>",h2:"+ اسم الـ container",s:"<code>docker logs api</code>"},
+ {q:"اعرض كل الـ containers حتى المتوقفة.",a:[/^docker (ps -a|ps --all|container ls -a)$/],h1:"<code>docker ps</code> + option.",h2:"<code>-a</code>",s:"<code>docker ps -a</code>"},
+ {q:"اعمل network اسمها labnet.",a:[/^docker network create labnet$/],h1:"<code>docker network</code>",h2:"create",s:"<code>docker network create labnet</code>"}]},
+{n:"07",t:"Compose و registries",d:[
+ {q:"شغّل الـ stack في الخلفية مع build.",a:[/^docker compose up -d --build$/,/^docker compose up --build -d$/],h1:"<code>docker compose up</code> + خلفية + build.",h2:"<code>-d</code> و <code>--build</code>",s:"<code>docker compose up -d --build</code>"},
+ {q:"خلّي service api تبقى 3 نسخ.",a:[/^docker compose up -d --scale api=3$/],h1:"option اسمه scale.",h2:"<code>--scale api=3</code>",s:"<code>docker compose up -d --scale api=3</code>"},
+ {q:"اعمل tag للـ image عشان الـ registry المحلي على 5000.",a:[/^docker tag netinv-api:0\.1 localhost:5000\/netinv-api:0\.1$/],h1:"<code>docker tag SOURCE TARGET</code>",h2:"الـ target بيبدأ بعنوان الـ registry.",s:"<code>docker tag netinv-api:0.1 localhost:5000/netinv-api:0.1</code>"},
+ {q:"ارفعها.",a:[/^docker push localhost:5000\/netinv-api:0\.1$/],h1:"عكس pull.",h2:"push",s:"<code>docker push localhost:5000/netinv-api:0.1</code>"},
+ {q:"وقّف وامسح الـ stack.",a:[/^docker compose down( -v)?$/],h1:"عكس up.",h2:"down",s:"<code>docker compose down</code>"}]},
+{n:"08",t:"AWS",d:[
+ {q:"اعرف إنت داخل بأنهي identity.",a:[/^aws sts get-caller-identity$/],h1:"خدمة الـ STS.",h2:"get-caller-identity",s:"<code>aws sts get-caller-identity</code>"},
+ {q:"اعمل S3 bucket اسمه netinv-lab-123.",a:[/^aws s3 mb s3:\/\/netinv-lab-123$/],h1:"<code>aws s3</code> + make bucket.",h2:"<code>mb</code>",s:"<code>aws s3 mb s3://netinv-lab-123</code>"},
+ {q:"امسح الـ bucket ده بكل اللي فيه.",a:[/^aws s3 rb s3:\/\/netinv-lab-123 --force$/],h1:"remove bucket.",h2:"<code>rb</code> + <code>--force</code>",s:"<code>aws s3 rb s3://netinv-lab-123 --force</code>"},
+ {q:"اعرض الـ VPCs.",a:[/^aws ec2 describe-vpcs( .*)?$/],h1:"الـ VPC تحت خدمة ec2.",h2:"describe-vpcs",s:"<code>aws ec2 describe-vpcs</code>"}]},
+{n:"09",t:"Terraform",d:[
+ {q:"جهّز المجلد ونزّل الـ providers.",a:[/^terraform init$/],h1:"أول أمر دايماً.",h2:"init",s:"<code>terraform init</code>"},
+ {q:"اتأكد إن الكود سليم.",a:[/^terraform validate$/],h1:"تحقق.",h2:"validate",s:"<code>terraform validate</code>"},
+ {q:"شوف هيتغير إيه من غير تنفيذ.",a:[/^terraform plan( .*)?$/],h1:"الـ dry-run بتاع Terraform.",h2:"plan",s:"<code>terraform plan</code>"},
+ {q:"اعرض الـ resources اللي في الـ state.",a:[/^terraform state list$/],h1:"<code>terraform state</code>",h2:"list",s:"<code>terraform state list</code>"},
+ {q:"امسح كل اللي اتعمل.",a:[/^terraform destroy( -auto-approve)?$/],h1:"عكس apply.",h2:"destroy",s:"<code>terraform destroy</code>"}]},
+{n:"10",t:"Ansible",d:[
+ {q:"اعمل ping لكل الـ hosts في inventory.yml.",a:[/^ansible -i inventory\.ya?ml all -m ping$/,/^ansible all -i inventory\.ya?ml -m ping$/],h1:"<code>ansible</code> + inventory + group + module.",h2:"<code>-m ping</code>",s:"<code>ansible -i inventory.yml all -m ping</code>"},
+ {q:"preview للـ playbook site.yml بالـ diff من غير تغيير.",a:[/^ansible-playbook -i inventory\.ya?ml site\.ya?ml --check --diff$/,/^ansible-playbook -i inventory\.ya?ml site\.ya?ml --diff --check$/],h1:"وضعين: check و diff.",h2:"<code>--check --diff</code>",s:"<code>ansible-playbook -i inventory.yml site.yml --check --diff</code>"},
+ {q:"اعرض شكل الـ inventory كشجرة.",a:[/^ansible-inventory -i inventory\.ya?ml --graph$/],h1:"أداة اسمها ansible-inventory.",h2:"<code>--graph</code>",s:"<code>ansible-inventory -i inventory.yml --graph</code>"}]},
+{n:"11",t:"Kubernetes basics",d:[
+ {q:"شغّل cluster محلي بـ driver docker.",a:[/^minikube start( --driver=docker)?$/],h1:"<code>minikube</code>",h2:"start",s:"<code>minikube start --driver=docker</code>"},
+ {q:"طبّق deployment.yaml.",a:[/^kubectl apply -f deployment\.ya?ml$/],h1:"<code>kubectl apply</code> + file.",h2:"<code>-f</code>",s:"<code>kubectl apply -f deployment.yaml</code>"},
+ {q:"خلّي netinv-api يبقى 3 replicas.",a:[/^kubectl scale (deploy|deployment)\/netinv-api --replicas=3$/,/^kubectl scale (deploy|deployment) netinv-api --replicas=3$/],h1:"<code>kubectl scale</code>",h2:"<code>--replicas=3</code>",s:"<code>kubectl scale deploy/netinv-api --replicas=3</code>"},
+ {q:"ارجع للنسخة اللي قبلها من الـ deployment.",a:[/^kubectl rollout undo (deploy|deployment)\/netinv-api$/,/^kubectl rollout undo (deploy|deployment) netinv-api$/],h1:"<code>kubectl rollout</code>",h2:"undo",s:"<code>kubectl rollout undo deploy/netinv-api</code>"},
+ {q:"logs المحاولة اللي فاتت لـ pod اسمه api-123 (CrashLoopBackOff).",a:[/^kubectl logs api-123 (--previous|-p)$/,/^kubectl logs (--previous|-p) api-123$/],h1:"<code>kubectl logs</code> + option للمحاولة اللي فاتت.",h2:"<code>--previous</code>",s:"<code>kubectl logs api-123 --previous</code>"},
+ {q:"تفاصيل و events الـ pod ده.",a:[/^kubectl describe (pod|po) api-123$/,/^kubectl describe (pod|po)\/api-123$/],h1:"<code>kubectl describe</code>",h2:"+ pod + الاسم",s:"<code>kubectl describe pod api-123</code>"}]},
+{n:"12",t:"Ingress و Gateway API و Helm",d:[
+ {q:"فعّل الـ ingress addon في minikube (lab محلي بس).",a:[/^minikube addons enable ingress$/],h1:"<code>minikube addons</code>",h2:"enable ingress",s:"<code>minikube addons enable ingress</code>"},
+ {q:"اعمل chart جديد اسمه netinv-chart.",a:[/^helm create netinv-chart$/],h1:"<code>helm</code> + create",h2:"+ الاسم",s:"<code>helm create netinv-chart</code>"},
+ {q:"اعمل lint للـ chart.",a:[/^helm lint (\.\/)?netinv-chart\/?$/],h1:"<code>helm lint</code>",h2:"+ مسار الـ chart",s:"<code>helm lint netinv-chart</code>"},
+ {q:"سطّب release اسمه netinv من الـ chart.",a:[/^helm install netinv (\.\/)?netinv-chart\/?$/],h1:"<code>helm install RELEASE CHART</code>",h2:"الـ release الأول وبعدين الـ chart.",s:"<code>helm install netinv netinv-chart</code>"},
+ {q:"اعمل upgrade بـ replicaCount=2.",a:[/^helm upgrade netinv (\.\/)?netinv-chart\/? --set replicaCount=2$/],h1:"<code>helm upgrade</code> + <code>--set</code>",h2:"<code>--set replicaCount=2</code>",s:"<code>helm upgrade netinv netinv-chart --set replicaCount=2</code>"},
+ {q:"اتأكد إن فيه pods ورا الـ Service netinv-api.",a:[/^kubectl get (endpoints|ep) netinv-api$/,/^kubectl get endpointslices?( .*)?$/],h1:"الـ Service بيوصل للـ pods عن طريق endpoints.",h2:"<code>kubectl get endpoints</code>",s:"<code>kubectl get endpoints netinv-api</code>"}]},
+{n:"13",t:"CI/CD كامل",d:[
+ {q:"اعرض أول 7 حروف من الـ commit الحالي.",a:[/^git rev-parse --short(=7)? HEAD$/],h1:"<code>git rev-parse</code>",h2:"<code>--short HEAD</code>",s:"<code>git rev-parse --short HEAD</code>"},
+ {q:"غيّر image الـ container api في deploy/netinv-api لـ ghcr.io/me/app:sha-abc1234.",a:[/^kubectl set image (deploy|deployment)\/netinv-api api=ghcr\.io\/me\/app:sha-abc1234$/],h1:"<code>kubectl set image</code>",h2:"<code>CONTAINER=IMAGE</code>",s:"<code>kubectl set image deploy/netinv-api api=ghcr.io/me/app:sha-abc1234</code>"},
+ {q:"استنى لحد ما الـ rollout يخلص.",a:[/^kubectl rollout status (deploy|deployment)\/netinv-api$/],h1:"<code>kubectl rollout</code>",h2:"status",s:"<code>kubectl rollout status deploy/netinv-api</code>"}]},
+{n:"14",t:"Observability",d:[
+ {q:"اتأكد إن Prometheus جاهز (HTTP).",a:[/^curl (-[fsS]+ )?(http:\/\/)?localhost:9090\/-\/ready$/],h1:"endpoint اسمها ready.",h2:"<code>/-/ready</code>",s:"<code>curl -s localhost:9090/-/ready</code>"},
+ {q:"(PromQL مش shell) معدل الطلبات في الدقيقة لـ app_requests_total.",a:[/^rate\(app_requests_total\[1m\]\)$/],noexec:1,h1:"دالة للـ counters.",h2:"<code>rate(...[1m])</code>",s:"<code>rate(app_requests_total[1m])</code>"},
+ {q:"(PromQL) مين من الـ targets واقع؟",a:[/^up ?== ?0$/],noexec:1,h1:"metric اسمها up.",h2:"قيمتها 0 لو واقع.",s:"<code>up == 0</code>"},
+ {q:"تابع logs الـ service app في compose.",a:[/^docker compose logs -f app$/,/^docker compose logs app -f$/],h1:"<code>docker compose logs</code>",h2:"<code>-f</code>",s:"<code>docker compose logs -f app</code>"}]},
+{n:"15",t:"Portfolio",d:[
+ {q:"افتح PR من الـ branch الحالي بالبيانات من الـ commits.",a:[/^gh pr create --fill$/],h1:"<code>gh pr create</code>",h2:"<code>--fill</code>",s:"<code>gh pr create --fill</code>"},
+ {q:"اعمل repo public اسمه netinv-platform من المجلد الحالي وارفعه.",a:[/^gh repo create netinv-platform --public --source=\. --push$/],h1:"<code>gh repo create</code> + visibility + source + push.",h2:"<code>--public --source=. --push</code>",s:"<code>gh repo create netinv-platform --public --source=. --push</code>"}]},
+{n:"16",t:"Interview",d:[
+ {q:"مين ماسك port 8080؟ (sockets في حالة listen بالـ process)",a:[/^(sudo )?ss -[tlnp]{4}( \| grep 8080)?$/,/^(sudo )?lsof -i ?:8080$/],h1:"أداة socket statistics.",h2:"<code>ss -tlnp</code>",s:"<code>sudo ss -tlnp | grep 8080</code>"},
+ {q:"ملفات اتمسحت ولسه process فاتحاها.",a:[/^(sudo )?lsof \+L1$/],h1:"<code>lsof</code> + option لعدد الـ links.",h2:"<code>+L1</code>",s:"<code>sudo lsof +L1</code>"},
+ {q:"الـ inodes خلصت؟",a:[/^df -i$/],h1:"<code>df</code> + option.",h2:"<code>-i</code>",s:"<code>df -i</code>"}]}
+];
+
+/* ================= EXPLAIN DICTIONARY (no fake output) ================= */
+const EX={
+docker:{d:"Docker CLI: بيتعامل مع images و containers.",s:{run:"يعمل container من image ويشغّله",build:"يبني image من Dockerfile",ps:"يعرض الـ containers",logs:"يعرض output الـ container",exec:"ينفذ أمر جوه container شغال",images:"يعرض الـ images",image:"أوامر الـ images",pull:"ينزّل image",push:"يرفع image لـ registry",tag:"يدي image اسم/tag جديد",rm:"يمسح container",rmi:"يمسح image",stop:"يوقف container",start:"يشغّل container متوقف",network:"أوامر الـ networks",volume:"أوامر الـ volumes",compose:"Docker Compose: كذا service مع بعض",inspect:"تفاصيل JSON لأي object",history:"يعرض layers الـ image",info:"معلومات عن الـ daemon",login:"تسجيل دخول لـ registry",system:"أوامر النظام (df و prune)"},f:{"-d":"detached: في الخلفية","--rm":"امسح الـ container لما يخلص","-it":"interactive + terminal","-p":"انشر port: host:container","--name":"اسم للـ container","-t":"tag/اسم للـ image","-v":"volume أو mount","-e":"environment variable","-f":"follow أو force (حسب الأمر)","-a":"الكل (حتى المتوقف)","--network":"وصّله بـ network","--build":"ابني قبل التشغيل","--scale":"عدد النسخ من service","--no-cache":"ابني من غير cache"}},
+kubectl:{d:"kubectl: بيكلم Kubernetes API server.",s:{get:"يعرض resources",describe:"تفاصيل + events",apply:"يطبّق manifest (desired state)",delete:"يمسح resource",logs:"logs container في pod",exec:"ينفذ أمر جوه pod",scale:"يغيّر عدد الـ replicas",rollout:"status/history/undo للـ deployments",create:"يعمل resource بأمر",expose:"يعمل Service",run:"يشغّل pod",set:"يغيّر حاجة (زي image)","port-forward":"يوصّل port محلي بـ pod/service",config:"kubeconfig و contexts",top:"استهلاك CPU/RAM (محتاج metrics-server)"},f:{"-f":"ملف manifest","-n":"namespace","-A":"كل الـ namespaces","-o":"شكل الـ output (wide/yaml/json)","-l":"label selector","-w":"watch: تابع التغييرات","--previous":"logs المحاولة اللي فاتت","-p":"previous (في logs)","--replicas":"عدد النسخ","--dry-run":"من غير تنفيذ","--rm":"امسح بعد الخروج"}},
+helm:{d:"Helm: package manager لـ Kubernetes (charts).",s:{create:"يعمل chart جديد",install:"يسطّب release من chart",upgrade:"يحدّث release",uninstall:"يشيل release",list:"يعرض الـ releases",history:"revisions الـ release",rollback:"يرجع لـ revision",lint:"يفحص الـ chart",template:"يطبع الـ YAML من غير تسطيب",repo:"أوامر الـ chart repositories"},f:{"--set":"قيمة بدل اللي في values.yaml","-f":"ملف values","-n":"namespace","--dry-run":"من غير تنفيذ"}},
+terraform:{d:"Terraform: Infrastructure as Code.",s:{init:"يجهّز المجلد وينزّل الـ providers",fmt:"ينسّق الكود",validate:"يتأكد إن الكود سليم",plan:"يعرض التغييرات من غير تنفيذ",apply:"ينفذ التغييرات",destroy:"يمسح كل الـ resources",state:"أوامر الـ state",output:"يطبع الـ outputs",show:"يعرض الـ state أو plan"},f:{"-auto-approve":"من غير سؤال yes (خطر)","-var":"قيمة variable","-check":"(fmt) يفحص بس","-out":"احفظ الـ plan في ملف"}},
+ansible:{d:"ansible: أمر واحد (ad-hoc) على hosts.",s:{},f:{"-i":"inventory","-m":"module","-a":"arguments للـ module","-b":"become (sudo)"}},
+"ansible-playbook":{d:"ansible-playbook: يشغّل playbook.",s:{},f:{"-i":"inventory","--check":"simulation من غير تغيير","--diff":"يعرض الفرق قبل/بعد","-l":"limit لـ hosts معينة","-v":"تفاصيل أكتر","-b":"become (sudo)"}},
+"ansible-inventory":{d:"يعرض الـ inventory.",s:{},f:{"-i":"inventory","--graph":"شكل شجرة","--list":"JSON"}},
+git:{d:"Git: version control.",s:{init:"repo جديد",status:"الحالة",add:"للـ staging",commit:"snapshot",log:"التاريخ",diff:"الفرق",switch:"تغيير branch",checkout:"تغيير branch/ملفات (قديم)",branch:"الـ branches",merge:"دمج",rebase:"إعادة كتابة commits فوق base",fetch:"يجيب من غير دمج",pull:"fetch + merge/rebase",push:"يرفع",remote:"الـ remotes",tag:"tags",restore:"يرجّع ملف",revert:"commit يعكس commit",rm:"يشيل من الـ index",clone:"ينسخ repo","rev-parse":"يطبع hash/معلومات"},f:{"-m":"رسالة","-a":"(tag) annotated / (commit) كل الملفات المتابعة","-c":"(switch) branch جديد","--staged":"الـ staging","--cached":"الـ index بس","-u":"اربط الـ upstream","--short":"hash مختصر","--force":"خطر على branch مشترك","--oneline":"سطر لكل commit"}},
+gh:{d:"GitHub CLI.",s:{repo:"repos",pr:"pull requests",run:"workflow runs",auth:"تسجيل الدخول",api:"GitHub API"},f:{"--fill":"خد العنوان/الوصف من الـ commits","--public":"repo public","--source":"المجلد المحلي","--push":"ارفع بعد الإنشاء","--limit":"عدد النتايج"}},
+systemctl:{d:"systemctl: إدارة systemd units (على الـ VM).",s:{status:"الحالة وآخر logs",start:"شغّل",stop:"وقّف",restart:"أعد التشغيل",enable:"شغّل مع الـ boot","daemon-reload":"اقرا ملفات الـ units تاني","list-timers":"الـ timers",reboot:"restart للجهاز"},f:{"--now":"(مع enable) شغّله دلوقتي كمان"}},
+journalctl:{d:"journalctl: قراءة الـ systemd journal (على الـ VM).",s:{},f:{"-u":"unit معين","-f":"follow","--since":"من وقت","-p":"priority","-b":"الـ boot الحالي","-n":"آخر N سطر"}},
+minikube:{d:"minikube: Kubernetes cluster محلي.",s:{start:"شغّل الـ cluster",stop:"وقّفه",delete:"امسحه",ip:"IP الـ node",addons:"إضافات (زي ingress)",image:"تحميل images جوه الـ cluster",dashboard:"Kubernetes Dashboard",tunnel:"وصول لـ LoadBalancer services"},f:{"--driver":"إزاي يشتغل (docker/vm)"}},
+aws:{d:"AWS CLI.",s:{sts:"identity",s3:"S3 (high-level)",ec2:"EC2 و VPC",iam:"IAM",configure:"إعداد credentials"},f:{"--query":"فلترة JMESPath","--output":"table/json/text","--force":"(rb) امسح المحتوى كمان","--region":"region"}},
+ssh:{d:"SSH client.",s:{},f:{"-i":"private key","-p":"port","-v":"debug","-T":"من غير terminal"}},
+"ssh-keygen":{d:"يعمل SSH key pair.",s:{},f:{"-t":"النوع (ed25519)","-C":"comment","-f":"اسم الملف","-N":"passphrase"}},
+"ssh-copy-id":{d:"يضيف public key لـ authorized_keys على السيرفر.",s:{},f:{"-i":"الـ key"}},
+scp:{d:"نسخ ملفات عن طريق SSH.",s:{},f:{"-r":"مجلد","-P":"port"}},
+rsync:{d:"sync ملفات (الفرق بس).",s:{},f:{"-a":"archive (permissions و أوقات)","-v":"تفاصيل","-n":"dry-run","--dry-run":"من غير تنفيذ","--delete":"امسح اللي مش في الـ source (خطر)"}},
+apt:{d:"apt: package manager تفاعلي (للـ scripts استخدم apt-get).",s:{update:"حدّث الـ index",upgrade:"سطّب التحديثات",install:"سطّب",remove:"شيل",show:"معلومات",list:"قوايم",search:"دوّر"},f:{"-y":"موافقة تلقائية","--upgradable":"اللي ليه تحديث"}},
+"apt-get":{d:"apt-get: للـ scripts.",s:{update:"حدّث الـ index",install:"سطّب",remove:"شيل",upgrade:"حدّث"},f:{"-y":"موافقة تلقائية"}},
+sudo:{d:"sudo: نفّذ الأمر اللي بعده بصلاحيات root (على 26.04: sudo-rs).",s:{},f:{}},
+curl:{d:"curl: HTTP client.",s:{},f:{"-s":"silent","-f":"فشل على HTTP errors","-v":"تفاصيل","-I":"headers بس","--resolve":"ثبّت DNS لطلب واحد","-o":"احفظ في ملف"}},
+python:{d:"Python interpreter.",s:{},f:{"-m":"شغّل module (venv, pip, pytest)"}},
+python3:{d:"Python 3 interpreter.",s:{},f:{"-m":"شغّل module (venv, pip, pytest)"}},
+pip:{d:"pip (الأحسن: python -m pip).",s:{install:"سطّب",freeze:"اطبع الـ packages بالنسخ",show:"معلومات",list:"قايمة"},f:{"-r":"من ملف requirements"}},
+pytest:{d:"pytest: يشغّل tests.",s:{},f:{"-q":"output مختصر","-v":"تفاصيل","-k":"فلترة بالاسم"}},
+ping:{d:"ICMP echo.",s:{},f:{"-c":"عدد","-W":"timeout"}},
+ip:{d:"iproute2: الشبكة.",s:{address:"العناوين",a:"العناوين",addr:"العناوين",route:"الـ routes",r:"الـ routes",link:"الـ interfaces"},f:{}},
+ss:{d:"socket statistics.",s:{},f:{"-t":"TCP","-u":"UDP","-l":"listening","-n":"أرقام","-p":"الـ process"}},
+lsof:{d:"الملفات المفتوحة.",s:{},f:{"-i":"network","+L1":"ملفات اتمسحت ولسه مفتوحة"}},
+lsblk:{d:"block devices.",s:{},f:{"-f":"filesystems"}},
+df:{d:"مساحة الـ filesystems.",s:{},f:{"-h":"أرقام مقروءة","-i":"inodes"}},
+du:{d:"حجم الملفات/المجلدات.",s:{},f:{"-s":"إجمالي","-h":"مقروء"}},
+ps:{d:"الـ processes.",s:{},f:{aux:"كل الـ processes","-o":"أعمدة مخصوصة","-p":"PID"}},
+kill:{d:"يبعت signal لـ process.",s:{},f:{"-TERM":"اطلب منه يقفل بنظام","-KILL":"إنهاء فوري","-9":"KILL"}},
+shellcheck:{d:"lint لسكريبتات الـ shell.",s:{},f:{}},
+yamllint:{d:"lint لملفات YAML.",s:{},f:{"-d":"config"}},
+lab:{d:"أداة المعمل (في Codespaces).",s:{doctor:"فحص الأدوات",list:"الأسابيع",open:"افتح أسبوع",check:"اتأكد من شغلك"},f:{}},
+source:{d:"نفّذ ملف جوه الـ shell الحالي.",s:{},f:{}},
+nano:{d:"محرر نصوص في الـ terminal.",s:{},f:{}},
+"ansible-galaxy":{d:"collections و roles.",s:{collection:"collections"},f:{}},
+losetup:{d:"loop devices.",s:{},f:{"--find":"أول loop فاضي","--show":"اطبع اسمه","-d":"فك"}},
+mount:{d:"اربط filesystem بمجلد.",s:{},f:{}},umount:{d:"فك الربط.",s:{},f:{}},
+};
+
+/* ================= VIRTUAL FILESYSTEM ================= */
+const HOME="/home/student";
+let fs, cwd, hist=[], hidx=-1;
+function freshFS(){
+  return {"/":{t:"d"},"/home":{t:"d"},"/home/student":{t:"d"},"/etc":{t:"d"},"/etc/hosts":{t:"f",c:"127.0.0.1 localhost\n"},"/var":{t:"d"},"/var/log":{t:"d"},"/tmp":{t:"d"},
+  "/home/student/.bashrc":{t:"f",c:"# ~/.bashrc (simulated)\n"},
+  "/home/student/app.log":{t:"f",c:"INFO app started\nWARN disk 81% used\nERROR db connection refused\nINFO request ok\nerror retry 1 failed\n"},
+  "/home/student/configs":{t:"d"},"/home/student/configs/r1.cfg":{t:"f",c:"hostname core-r1\n"},"/home/student/configs/r2.cfg":{t:"f",c:"hostname edge-r2\n"}};
+}
+const norm=p=>{const parts=[];for(const s of p.split("/")){if(!s||s===".")continue;if(s==="..")parts.pop();else parts.push(s)}return "/"+parts.join("/")};
+const abs=p=>{if(!p)return cwd;if(p==="~"||p.startsWith("~/"))p=HOME+p.slice(1);return norm(p.startsWith("/")?p:cwd+"/"+p)};
+const parent=p=>p==="/"?"/":(p.slice(0,p.lastIndexOf("/"))||"/");
+const base=p=>p.slice(p.lastIndexOf("/")+1);
+const kids=d=>Object.keys(fs).filter(k=>k!==d&&parent(k)===d).sort();
+const disp=p=>p===HOME?"~":p.startsWith(HOME+"/")?"~"+p.slice(HOME.length):p;
+
+/* ================= STATE ================= */
+const KEY="devops-sim-v1";
+let S={w:0,i:{},done:{},att:{},h:{},sol:{}};
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+/* ================= UI ================= */
+const $=s=>document.querySelector(s);
+const out=$("#out"), inp=$("#cmd");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function print(txt,cls){const d=document.createElement("div");if(cls)d.className=cls;d.textContent=txt;out.appendChild(d);out.scrollTop=out.scrollHeight}
+function prompt(){$("#ps").textContent="$";$("#cwdbar").textContent=disp(cwd)}
+
+function renderWeeks(){
+  $("#weeks").innerHTML=W.map((w,k)=>{const all=w.d.every((_,j)=>S.done[w.n+"-"+j]);return `<button type="button" data-w="${k}" aria-pressed="${k===S.w}" class="${all?"done":""}" title="${esc(w.t)}">${w.n}</button>`}).join("");
+}
+function cur(){const w=W[S.w];const j=Math.min(S.i[w.n]||0,w.d.length-1);return {w,j,d:w.d[j],id:w.n+"-"+j}}
+function renderTask(){
+  const {w,j,d,id}=cur();const att=S.att[id]||0,h=S.h[id]||0;
+  $("#task").innerHTML=`<div class="top"><span>Week ${w.n}: ${esc(w.t)}</span><span class="pill">${j+1}/${w.d.length}</span></div>
+  <h2>${d.q}</h2>
+  ${S.done[id]?`<div class="note ok">✓ صح. اضغط "اللي بعده".</div>`:att?`<div class="note">محاولات: ${att}. اكتب الأمر في الـ terminal تحت.</div>`:`<div class="note" style="color:var(--mut)">اكتب الأمر في الـ terminal تحت واضغط Run.</div>`}
+  ${h>=1?`<div class="note h"><b>Hint 1:</b> ${d.h1}</div>`:""}${h>=2?`<div class="note h"><b>Hint 2:</b> ${d.h2}</div>`:""}
+  ${S.sol[id]?`<div class="note sol"><b>الحل:</b> ${d.s}</div>`:""}
+  <div class="row"><button class="btn" data-a="prev" ${j===0?"disabled":""}>السابق</button>
+  <button class="btn" data-a="hint" ${h>=2?"disabled":""}>${h===0?"Hint 1":"Hint 2"}</button>
+  <button class="btn" data-a="sol" ${att<1||S.sol[id]?"disabled":""}>الحل</button>
+  <button class="btn pri" data-a="next" ${j===w.d.length-1?"disabled":""}>اللي بعده</button></div>
+  ${att<1?`<p style="font-size:13px;color:var(--mut);margin:8px 0 0">الحل بيفتح بعد أول محاولة.</p>`:""}`;
+}
+
+/* ================= SHELL ================= */
+function tokenize(line){const t=[];let c="",q=null;for(const ch of line){if(q){if(ch===q)q=null;else c+=ch}else if(ch==='"'||ch==="'")q=ch;else if(/\s/.test(ch)){if(c){t.push(c);c=""}}else c+=ch}if(c)t.push(c);return t}
+function flags(args){const f=new Set(),rest=[];for(const a of args){if(/^-[a-zA-Z]+$/.test(a))for(const ch of a.slice(1))f.add(ch);else rest.push(a)}return {f,rest}}
+const IMPL={
+ help:()=>"أوامر بتشتغل جوه المحاكي (filesystem وهمي):\n  pwd ls cd mkdir touch cat echo rm cp mv grep head tail wc chmod tree\n  clear history whoami hostname date reset-fs\nالـ pipes (|) والـ redirection (> و >>) شغالين مع الأوامر دي.\n\nأي أداة تانية (docker, kubectl, git, terraform…) بتتشرح بس، من غير تنفيذ.",
+ pwd:()=>cwd, whoami:()=>"student", hostname:()=>"sim", date:()=>new Date().toString(),
+ clear:()=>{out.innerHTML="";return null},
+ history:()=>hist.map((h,i)=>String(i+1).padStart(4)+"  "+h).join("\n"),
+ "reset-fs":()=>{fs=freshFS();cwd=HOME;return "filesystem رجع لأوله."},
+ cd:a=>{const p=abs(a[0]||"~");if(!fs[p])throw `cd: ${a[0]}: No such file or directory`;if(fs[p].t!=="d")throw `cd: ${a[0]}: Not a directory`;cwd=p;return null},
+ ls:a=>{const {f,rest}=flags(a);const targets=rest.length?rest:["."];return targets.map(t=>{const p=abs(t);if(!fs[p])throw `ls: cannot access '${t}': No such file or directory`;
+   let items=fs[p].t==="d"?kids(p):[p];if(!f.has("a"))items=items.filter(x=>!base(x).startsWith("."));
+   if(f.has("a")&&fs[p].t==="d")items=[".",".."].concat(items);
+   if(f.has("l"))return items.map(x=>{const n=x==="."||x===".."?x:base(x);const node=x==="."?fs[p]:x===".."?fs[parent(p)]:fs[x];const isd=node&&node.t==="d";const m=node&&node.m?node.m:(isd?"rwxr-xr-x":"rw-r--r--");const size=node&&node.c?node.c.length:4096;return `${isd?"d":"-"}${m} 1 student student ${String(size).padStart(5)} ${n}`}).join("\n");
+   return items.map(x=>x==="."||x===".."?x:base(x)+(fs[x].t==="d"?"/":"")).join("  ")}).join("\n")},
+ mkdir:a=>{const {f,rest}=flags(a);if(!rest.length)throw "mkdir: missing operand";for(const t of rest){const p=abs(t);if(fs[p]){if(f.has("p"))continue;throw `mkdir: cannot create directory '${t}': File exists`}
+   if(!fs[parent(p)]){if(!f.has("p"))throw `mkdir: cannot create directory '${t}': No such file or directory`;let acc="";for(const s of p.split("/").filter(Boolean)){acc+="/"+s;if(!fs[acc])fs[acc]={t:"d"}}}else fs[p]={t:"d"}}return null},
+ touch:a=>{for(const t of a){const p=abs(t);if(!fs[parent(p)])throw `touch: cannot touch '${t}': No such file or directory`;if(!fs[p])fs[p]={t:"f",c:""}}return null},
+ cat:(a,stdin)=>{if(!a.length)return stdin??"";return a.map(t=>{const p=abs(t);if(!fs[p])throw `cat: ${t}: No such file or directory`;if(fs[p].t==="d")throw `cat: ${t}: Is a directory`;return fs[p].c.replace(/\n$/,"")}).join("\n")},
+ echo:a=>a.join(" "),
+ rm:a=>{const {f,rest}=flags(a);for(const t of rest){const p=abs(t);if(!fs[p]){if(f.has("f"))continue;throw `rm: cannot remove '${t}': No such file or directory`}if(fs[p].t==="d"&&!f.has("r"))throw `rm: cannot remove '${t}': Is a directory`;for(const k of Object.keys(fs))if(k===p||k.startsWith(p+"/"))delete fs[k]}return null},
+ cp:a=>{const {f,rest}=flags(a);if(rest.length<2)throw "cp: missing destination file operand";const [s,d]=rest;const sp=abs(s);let dp=abs(d);if(!fs[sp])throw `cp: cannot stat '${s}': No such file or directory`;
+   if(fs[dp]&&fs[dp].t==="d")dp=dp+"/"+base(sp);if(fs[sp].t==="d"){if(!f.has("r"))throw `cp: -r not specified; omitting directory '${s}'`;for(const k of Object.keys(fs))if(k===sp||k.startsWith(sp+"/"))fs[dp+k.slice(sp.length)]=JSON.parse(JSON.stringify(fs[k]))}else fs[dp]={t:"f",c:fs[sp].c};return null},
+ mv:a=>{if(a.length<2)throw "mv: missing destination file operand";const sp=abs(a[0]);let dp=abs(a[1]);if(!fs[sp])throw `mv: cannot stat '${a[0]}': No such file or directory`;if(fs[dp]&&fs[dp].t==="d")dp=dp+"/"+base(sp);for(const k of Object.keys(fs))if(k===sp||k.startsWith(sp+"/")){fs[dp+k.slice(sp.length)]=fs[k];delete fs[k]}return null},
+ grep:(a,stdin)=>{const {f,rest}=flags(a);if(!rest.length)throw "usage: grep [-invc] PATTERN [FILE]";const pat=rest[0];let re;try{re=new RegExp(pat,f.has("i")?"i":"")}catch(e){throw "grep: invalid pattern"}
+   let text;if(rest[1]){const p=abs(rest[1]);if(!fs[p])throw `grep: ${rest[1]}: No such file or directory`;text=fs[p].c}else text=stdin??"";
+   const lines=text.replace(/\n$/,"").split("\n");const res=[];lines.forEach((l,i)=>{const m=re.test(l);if(m!==f.has("v"))res.push((f.has("n")?(i+1)+":":"")+l)});
+   if(f.has("c"))return String(res.length);return res.join("\n")},
+ head:(a,stdin)=>hdtl(a,stdin,true), tail:(a,stdin)=>hdtl(a,stdin,false),
+ wc:(a,stdin)=>{const {f,rest}=flags(a);const text=rest[0]?(fs[abs(rest[0])]||{c:""}).c:(stdin??"");const n=(text.match(/\n/g)||[]).length+(text&&!text.endsWith("\n")?1:0);return f.has("l")?String(n)+(rest[0]?" "+rest[0]:""):`${n} ${text.split(/\s+/).filter(Boolean).length} ${text.length}`},
+ chmod:a=>{if(a.length<2)throw "chmod: missing operand";const [m,t]=a;const p=abs(t);if(!fs[p])throw `chmod: cannot access '${t}': No such file or directory`;
+   if(/^[0-7]{3}$/.test(m)){const r=n=>["---","--x","-w-","-wx","r--","r-x","rw-","rwx"][n];fs[p].m=m.split("").map(Number).map(r).join("")}else if(/^[ugoa]*\+x$/.test(m)){const cur=(fs[p].m||"rw-r--r--").split("");[2,5,8].forEach(i=>cur[i]="x");fs[p].m=cur.join("")}else throw "chmod: المحاكي بيدعم صيغة الأرقام (زي 640) و +x بس";return null},
+ tree:()=>{const lines=[disp(cwd)];const walk=(d,pre)=>{const k=kids(d).filter(x=>!base(x).startsWith("."));k.forEach((x,i)=>{const last=i===k.length-1;lines.push(pre+(last?"└── ":"├── ")+base(x));if(fs[x].t==="d")walk(x,pre+(last?"    ":"│   "))})};walk(cwd,"");return lines.join("\n")}
+};
+function hdtl(a,stdin,head){let n=10,file=null;for(let i=0;i<a.length;i++){if(a[i]==="-n")n=+a[++i];else if(/^-\d+$/.test(a[i]))n=+a[i].slice(1);else if(/^-n\d+$/.test(a[i]))n=+a[i].slice(2);else if(a[i]==="-F"||a[i]==="-f")throw `${head?"head":"tail"}: المتابعة الـ live (-f و -F) مش متاحة في المحاكي. جرّبها في Codespaces.`;else file=a[i]}
+  const text=file?(fs[abs(file)]||(()=>{throw `${head?"head":"tail"}: cannot open '${file}' for reading: No such file or directory`})()).c:(stdin??"");const lines=text.replace(/\n$/,"").split("\n");return (head?lines.slice(0,n):lines.slice(-n)).join("\n")}
+
+function explain(tokens){
+  const tool=tokens[0], e=EX[tool];
+  if(!e){print(`${tool}: command not found (في المحاكي). جرّب help.`,"e");return}
+  print(`🔎 شرح (مش تنفيذ): ${e.d}`,"x");
+  for(const t of tokens.slice(1)){
+    if(e.s&&e.s[t])print(`  ${t.padEnd(14)} → ${e.s[t]}`,"d");
+    else if(e.f&&e.f[t])print(`  ${t.padEnd(14)} → ${e.f[t]}`,"d");
+    else if(t.includes("=")&&e.f&&e.f[t.split("=")[0]])print(`  ${t.padEnd(14)} → ${e.f[t.split("=")[0]]}`,"d");
+    else if(/^-/.test(t))print(`  ${t.padEnd(14)} → option (اتأكد منها بـ ${tool} --help في المعمل)`,"d");
+    else print(`  ${t.padEnd(14)} → argument`,"d");
+  }
+  print("⚠ ده محاكي: الأمر ماتنفذش ومفيش output. شغّله في Codespaces.","x");
+}
+
+function runPipeline(line){
+  // redirection (> و >>) على آخر جزء بس
+  let redir=null,m=line.match(/^(.*?)(>>?)\s*([^\s>|]+)\s*$/);
+  if(m&&!/^\s*echo\s+["'][^"']*$/.test(m[1])){line=m[1];redir={app:m[2]===">>",file:m[3]}}
+  const parts=line.split("|").map(s=>s.trim()).filter(Boolean);
+  let stdin=null;
+  for(const part of parts){
+    const toks=tokenize(part);if(!toks.length)continue;
+    if(toks[0]==="sudo"&&toks[1]&&IMPL[toks[1]])toks.shift();
+    const fn=IMPL[toks[0]];
+    if(!fn){explain(toks);return}
+    stdin=fn(toks.slice(1),stdin);
+  }
+  if(redir){const p=abs(redir.file);if(!fs[parent(p)])throw `bash: ${redir.file}: No such file or directory`;const txt=(stdin??"")+(stdin?"\n":"");fs[p]={t:"f",c:(redir.app&&fs[p]?fs[p].c:"")+txt};return}
+  if(stdin!==null&&stdin!==undefined&&stdin!=="")print(stdin);
+}
+
+function submit(raw){
+  const line=raw.trim();if(!line)return;
+  hist.push(line);hidx=hist.length;
+  print(`student@sim:${disp(cwd)}$ ${line}`,"p");
+  const {d,id}=cur();
+  const nl=line.replace(/[—―]/g,"--").replace(/[–‐−]/g,"-").replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/\s+/g," ");
+  const hit=d.a.some(r=>r.test(nl));
+  if(!S.done[id]){S.att[id]=(S.att[id]||0)+1;if(hit)S.done[id]=1;save()}
+  if(d.noexec&&hit){print("✓ ده PromQL، وبيتكتب في Prometheus مش في الـ shell.","x")}
+  else{try{runPipeline(nl.replace(/^\s*\$\s*/,""))}catch(err){print(String(err),"e")}}
+  if(hit)print("✓ صح للمهمة الحالية.","x");
+  prompt();renderTask();renderWeeks();
+}
+
+/* ================= KEYS ================= */
+const KEYS=["Tab","↑","↓","-","--","|",">","/","~",".","*","$","\"","clear"];
+$("#keys").innerHTML=KEYS.map(k=>`<button type="button" data-k="${esc(k)}">${esc(k)}</button>`).join("");
+function insert(s){const st=inp.selectionStart??inp.value.length,en=inp.selectionEnd??st;inp.value=inp.value.slice(0,st)+s+inp.value.slice(en);inp.setSelectionRange(st+s.length,st+s.length);inp.focus()}
+function complete(){
+  const v=inp.value;const toks=v.split(" ");const last=toks[toks.length-1];
+  if(toks.length===1){const cands=Object.keys(IMPL).concat(Object.keys(EX)).filter(c=>c.startsWith(last));if(cands.length===1){inp.value=cands[0]+" ";return}if(cands.length>1)print(cands.join("  "),"d");return}
+  const dir=last.includes("/")?last.slice(0,last.lastIndexOf("/")+1):"";const pre=last.slice(dir.length);const dp=abs(dir||".");
+  const c=kids(dp).map(base).filter(n=>n.startsWith(pre));
+  if(c.length===1){toks[toks.length-1]=dir+c[0]+(fs[dp==="/"?"/"+c[0]:dp+"/"+c[0]].t==="d"?"/":"");inp.value=toks.join(" ")}else if(c.length>1)print(c.join("  "),"d");
+}
+$("#keys").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.k;
+  if(k==="Tab")complete();else if(k==="↑"){if(hidx>0){hidx--;inp.value=hist[hidx]}}else if(k==="↓"){if(hidx<hist.length-1){hidx++;inp.value=hist[hidx]}else{hidx=hist.length;inp.value=""}}
+  else if(k==="clear"){out.innerHTML=""}else insert(k==="|"?" | ":k===">"?" > ":k);inp.focus()});
+inp.addEventListener("keydown",e=>{if(e.key==="Tab"){e.preventDefault();complete()}else if(e.key==="ArrowUp"){e.preventDefault();if(hidx>0){hidx--;inp.value=hist[hidx]}}else if(e.key==="ArrowDown"){e.preventDefault();if(hidx<hist.length-1){hidx++;inp.value=hist[hidx]}else{hidx=hist.length;inp.value=""}}});
+$("#form").addEventListener("submit",e=>{e.preventDefault();submit(inp.value);inp.value=""});
+
+$("#weeks").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.w=+b.dataset.w;save();renderWeeks();renderTask()});
+$("#task").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.disabled)return;const {w,j,id}=cur();const a=b.dataset.a;
+  if(a==="next")S.i[w.n]=j+1;else if(a==="prev")S.i[w.n]=j-1;else if(a==="hint")S.h[id]=Math.min(2,(S.h[id]||0)+1);else if(a==="sol"&&(S.att[id]||0)>0)S.sol[id]=1;save();renderTask()});
+$("#reset").addEventListener("click",()=>{$("#resetq").hidden=false});
+$("#resetyes").addEventListener("click",()=>{S={w:0,i:{},done:{},att:{},h:{},sol:{}};save();fs=freshFS();cwd=HOME;out.innerHTML="";$("#resetq").hidden=true;renderWeeks();renderTask();prompt()});
+
+fs=freshFS();cwd=HOME;
+print("DevOps Lab Simulator — filesystem وهمي. اكتب help.","x");
+print("ده مش Linux حقيقي. للتنفيذ الحقيقي: Codespaces.","x");
+renderWeeks();renderTask();prompt();
+}
+</script>
+</body>
+</html>

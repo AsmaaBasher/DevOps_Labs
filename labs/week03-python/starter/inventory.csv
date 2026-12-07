@@ -1,0 +1,5 @@
+hostname,ip,site
+r1,192.0.2.1,cairo
+r2,192.0.2.2,alex
+r3,300.1.1.1,cairo
+r4,192.0.2.1,giza

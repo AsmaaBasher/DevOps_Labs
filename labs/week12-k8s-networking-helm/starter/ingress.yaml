@@ -1,0 +1,17 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: netinv
+spec:
+  ingressClassName: nginx        # الـ controller بتاع minikube addon
+  rules:
+    - host: netinv.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: netinv-api
+                port:
+                  number: 80

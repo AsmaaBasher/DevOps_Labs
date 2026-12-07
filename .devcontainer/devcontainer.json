@@ -1,0 +1,34 @@
+{
+  // DevOps Lab — بيئة تدريب حقيقية على GitHub Codespaces
+  // الـ container مبني على Ubuntu 24.04 (أحدث Ubuntu متاح في صور devcontainers الرسمية).
+  // الـ VM بتاعتك عليها Ubuntu Server 26.04.1، وفيه فروق صغيرة (sudo-rs و rust-coreutils) مشروحة في README.
+  "name": "DevOps Lab",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:4": {},
+    "ghcr.io/devcontainers/features/kubectl-helm-minikube:1": {},
+    "ghcr.io/devcontainers/features/python:1": {},
+    "ghcr.io/devcontainers/features/terraform:1": {},
+    "ghcr.io/devcontainers/features/aws-cli:1": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "forwardPorts": [8080, 9090, 3000],
+  "portsAttributes": {
+    "8080": { "label": "app" },
+    "9090": { "label": "prometheus" },
+    "3000": { "label": "grafana" }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-azuretools.vscode-docker",
+        "ms-kubernetes-tools.vscode-kubernetes-tools",
+        "hashicorp.terraform",
+        "redhat.ansible",
+        "ms-python.python",
+        "timonwong.shellcheck"
+      ]
+    }
+  }
+}
